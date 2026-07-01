@@ -1,0 +1,42 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.miofeather.neoplay.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.miofeather.neoplay.compat.ReplayMixinConfig",
+  "mixins": [
+    "chunk.ChunkHolderMixin",
+    "chunk.ChunkMapMixin",
+    "chunk.EndDragonFightMixin",
+    "chunk.PlayerListMixin",
+    "chunk.RaidMixin",
+    "chunk.ServerBossEventMixin",
+    "chunk.TrackedEntityMixin",
+    "chunk.WitherBossAccessor",
+    "compat.c2me.ChunkHolderMixin",
+    "compat.c2me.TheChunkSystemMixin",
+    "common.ChunkMapMixin",
+    "common.MinecraftServerMixin",
+    "common.ServerLevelMixin",
+    "network.IdDispatchCodecAccessor",
+    "player.ServerCommonPacketListenerImplMixin",
+    "player.ServerConfigurationPacketListenerImplMixin",
+    "player.ServerEntityMixin",
+    "player.ServerLoginPacketListenerImplMixin",
+    "player.TrackedEntityMixin",
+    "rejoin.ChunkMapAccessor",
+    "rejoin.ServerCommonPacketListenerImplMixin",
+    "rejoin.ServerConfigurationPacketListenerImplMixin",
+    "rejoin.ServerPlayerMixin",
+    "rejoin.TrackedEntityAccessor",
+    "studio.CustomViaPlatformMixin",
+    "studio.ZipReplayFileAccessor",
+    "viewer.ClientboundPlayerInfoUpdatePacketAccessor",
+    "viewer.EntityInvoker",
+    "viewer.PlayerListAccessor",
+    "viewer.ServerGamePacketListenerImplMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

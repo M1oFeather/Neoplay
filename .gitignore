@@ -1,0 +1,67 @@
+### Gradle ###
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+
+### IDEs ###
+.idea/
+.vscode/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/**/out/
+
+### Eclipse ###
+.apt_generated/
+.classpath
+.eclipse/
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+bin/
+!**/src/**/bin/
+
+### Local run and Minecraft data ###
+run/
+logs/
+crash-reports/
+recordings/
+config/Neoplay/
+mods/
+saves/
+world/
+server.properties
+eula.txt
+ops.json
+whitelist.json
+banned-ips.json
+banned-players.json
+usercache.json
+*.log
+*.log.gz
+*.hprof
+*.jfr
+
+### Generated sources and local Maven output ###
+src/generated/**/.cache/
+repo/
+
+### Local workspace metadata ###
+.codex/
+.agents/
+.tmp-serverreplay-1.21/
+PORTING_NOTES.md
+FIRST_USABLE_VERSION.md
+
+### OS files ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### Local environment ###
+.env
+.env.*

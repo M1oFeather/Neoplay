@@ -1,0 +1,190 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'org.jetbrains.kotlin.jvm' version '2.0.0'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.0.0'
+    id 'com.gradleup.shadow' version '8.3.5'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.parchmentmc.org/' }
+    maven { url = 'https://jitpack.io' }
+    maven { url = 'https://repo.viaversion.com' }
+    maven { url = 'https://maven.maxhenkel.de/repository/public/' }
+    maven { url = 'https://maven4.bai.lol' }
+    maven { url = 'https://maven.nucleoid.xyz' }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+kotlin.jvmToolchain(21)
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+    exclude("**/*.bbmodel")
+    exclude("src/generated/**/.cache")
+    exclude("fabric.mod.json")
+}
+
+sourceSets.main {
+    java {
+        exclude 'com/miofeather/neoplay/mixin/compat/carpet/**'
+        exclude 'com/miofeather/neoplay/mixin/compat/servux/**'
+        exclude 'com/miofeather/neoplay/mixin/compat/syncmatica/**'
+        exclude 'com/miofeather/neoplay/mixin/compat/vmp/**'
+    }
+    kotlin {
+        exclude 'com/miofeather/neoplay/compat/voicechat/**'
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+    modRuntimeLibraries
+    shade
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').absolutePath, '--existing', file('src/main/resources/').absolutePath
+        }
+
+        configureEach {
+            additionalRuntimeClasspathConfiguration.extendsFrom(configurations.modRuntimeLibraries)
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0'
+
+    implementation 'com.github.ReplayMod:ReplayStudio:aa5ab3a302'
+
+    modRuntimeLibraries 'org.jetbrains.kotlin:kotlin-stdlib:2.0.0'
+    modRuntimeLibraries 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
+    modRuntimeLibraries 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0'
+    modRuntimeLibraries 'com.github.ReplayMod:ReplayStudio:aa5ab3a302'
+
+    shade 'com.github.ReplayMod:ReplayStudio:aa5ab3a302'
+}
+
+tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar).configure {
+    archiveClassifier = 'all'
+    configurations = [project.configurations.shade]
+    zip64 = true
+
+    exclude 'META-INF/*.SF'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+    exclude 'it/unimi/dsi/**'
+    exclude 'org/apache/commons/**'
+    exclude 'org/xbill/DNS/**'
+    exclude 'com/google/**'
+}
+
+tasks.named('assemble').configure {
+    dependsOn tasks.named('shadowJar')
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_homepage           : mod_homepage,
+            mod_issue_tracker      : mod_issue_tracker,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
