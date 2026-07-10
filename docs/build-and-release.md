@@ -34,13 +34,13 @@ neoplay-<version>-1.21.1-neoforge-all.jar
 ./gradlew build -Pmod_version=<version>-1.21.1-neoforge
 ```
 
-发布版本沿用 Phone 仓库的提交模式：提交信息第一行的第一个词作为 release tag。例如正式版提交标题写成：
+发布版本沿用 Phone 仓库的提交模式：只有提交信息第一行的第一个词是 `v` 开头的版本号时才会发布 release。例如正式版提交标题写成：
 
 ```text
 v0.0.7
 ```
 
-workflow 会自动构建 `0.0.7-1.21.1-neoforge`，创建 `v0.0.7` release，并上传 `build/libs/*-all.jar`。如果存在 `.github/release-notes/v0.0.7.md`，会把它作为 release 说明。
+workflow 会自动构建 `0.0.7-1.21.1-neoforge`，创建 `v0.0.7` release，并上传 `build/libs/*-all.jar`。如果存在 `.github/release-notes/v0.0.7.md`，会把它作为 release 说明。普通提交只运行构建，不发布版本。
 
 ## GitHub Pages 文档
 
@@ -57,4 +57,4 @@ workflow 会执行：
 mkdocs build --strict
 ```
 
-然后将生成的 `site/` 发布到 GitHub Pages。
+如果仓库已经在 Settings -> Pages 中选择 GitHub Actions 作为 Source，workflow 会将生成的 `site/` 发布到 GitHub Pages。未启用 Pages 时，workflow 只构建文档并跳过部署，避免因为 Pages site 还不存在而让文档构建失败。
