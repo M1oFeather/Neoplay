@@ -17,6 +17,7 @@ import com.miofeather.neoplay.config.serialization.DurationSerializer
 import com.miofeather.neoplay.config.serialization.PathSerializer
 import com.miofeather.neoplay.player.PlayerRecorders
 import com.miofeather.neoplay.util.FileSize
+import com.miofeather.neoplay.writer.ReplayWriterType
 import net.minecraft.server.MinecraftServer
 import net.neoforged.fml.loading.FMLPaths
 import org.apache.commons.lang3.SerializationException
@@ -36,6 +37,9 @@ data class ReplayConfig(
     @SerialName("debug")
     @EncodeDefault(Mode.NEVER)
     var debug: Boolean = false,
+    @JsonNames("encoding")
+    @SerialName("default_encoding")
+    var defaultEncoding: ReplayWriterType = ReplayWriterType.ReplayMod,
     @SerialName("async_thread_pool_size")
     @EncodeDefault(Mode.NEVER)
     var asyncThreadPoolSize: Int? = 1,
@@ -101,6 +105,8 @@ data class ReplayConfig(
     var replayHttpPort: Int = 0,
     @SerialName("allow_downloading_replays")
     var allowDownloadingReplays: Boolean = false,
+    @SerialName("cmagic_compat")
+    var cmagicCompat: CMagicCompatConfig = CMagicCompatConfig(),
     @SerialName("player_predicate")
     private var playerPredicate: ReplayPlayerPredicate = NonePredicate,
     @SerialName("chunks")
@@ -186,3 +192,14 @@ data class ReplayConfig(
         }
     }
 }
+
+@Serializable
+data class CMagicCompatConfig(
+    @SerialName("enabled")
+    var enabled: Boolean = false,
+    @SerialName("recording_path")
+    @Serializable(with = PathSerializer::class)
+    var recordingPath: Path = ReplayConfig.recordings.resolve("cmagic"),
+    @SerialName("file_prefix")
+    var filePrefix: String = "cmagic-",
+)

@@ -1,6 +1,5 @@
 package com.miofeather.neoplay.mixin.compat.carpet;
 
-import carpet.patches.NetHandlerPlayServerFake;
 import com.miofeather.neoplay.player.PlayerRecorder;
 import com.miofeather.neoplay.player.PlayerRecorders;
 import net.minecraft.network.Connection;
@@ -14,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(NetHandlerPlayServerFake.class)
+@Mixin(targets = "carpet.patches.NetHandlerPlayServerFake", remap = false)
 public class NetHandlerPlayServerFakeMixin extends ServerGamePacketListenerImpl {
 	public NetHandlerPlayServerFakeMixin(MinecraftServer minecraftServer, Connection connection, ServerPlayer serverPlayer, CommonListenerCookie commonListenerCookie) {
 		super(minecraftServer, connection, serverPlayer, commonListenerCookie);

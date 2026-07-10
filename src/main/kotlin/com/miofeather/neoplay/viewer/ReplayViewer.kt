@@ -59,6 +59,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Path
 import java.util.*
+import java.util.concurrent.CancellationException
 import java.util.function.Supplier
 import kotlin.io.path.nameWithoutExtension
 import kotlin.time.Duration
@@ -72,10 +73,12 @@ class ReplayViewer internal constructor(
     private val markers by lazy { this.readMarkers() }
 
     private var started = false
+    private var closed = false
     private var teleported = false
     private var removedFromServer = false
 
     private val coroutineScope = CoroutineScope(Dispatchers.Default + Job())
+    private var streamJob: Job? = null
 
     private var tickSpeed = 20.0F
     private var tickFrozen = false
@@ -131,6 +134,13 @@ class ReplayViewer internal constructor(
     }
 
     fun stop() {
+        if (!this.server.isSameThread) {
+            this.server.execute {
+                this.stop()
+            }
+            return
+        }
+
         this.close()
 
         this.removeReplayState()
@@ -144,7 +154,7 @@ class ReplayViewer internal constructor(
             return
         }
         this.removeReplayState()
-        this.coroutineScope.coroutineContext.cancelChildren()
+        this.streamJob?.cancel()
         this.teleported = false
         this.target = Duration.ZERO
 
@@ -152,32 +162,51 @@ class ReplayViewer internal constructor(
             this.send(ClientboundBossEventPacket.createAddPacket(this.bossbar))
         }
 
-        this.coroutineScope.launch {
+        this.streamJob = this.coroutineScope.launch {
             // Un-lazy the markers
             markers
 
             try {
                 streamReplay { this.isActive }
+            } catch (e: CancellationException) {
+                // Restarts and closes cancel the stream as part of the normal viewer lifecycle.
             } catch (e: Exception) {
                 ServerReplay.logger.error("观看回放时出现异常", e)
-                stop()
-                player.sendSystemMessage(
-                    Component.literal("观看回放时出现异常，详情请查看服务器日志。")
-                        .withStyle(ChatFormatting.RED)
-                )
+                runOnServerThread {
+                    stop()
+                    player.sendSystemMessage(
+                        Component.literal("观看回放时出现异常，详情请查看服务器日志。")
+                            .withStyle(ChatFormatting.RED)
+                    )
+                }
             }
         }
     }
 
     fun close() {
-        this.coroutineScope.coroutineContext.cancelChildren()
+        if (this.closed) {
+            return
+        }
+
+        this.closed = true
+        this.started = false
+        val job = this.streamJob
+        job?.cancel()
         this.connection.stopViewingReplay()
+        ReplayViewers.remove(this.player.uuid)
 
         try {
             this.replay.close()
-            ReplayFileUtils.deleteCaches(this.location)
         } catch (e: IOException) {
-            ServerReplay.logger.error("关闭正在观看的回放文件 ${this.location} 失败")
+            ServerReplay.logger.error("关闭正在观看的回放文件 ${this.location} 失败", e)
+        }
+
+        if (job != null && !job.isCompleted) {
+            job.invokeOnCompletion {
+                ReplayFileUtils.deleteCaches(this.location)
+            }
+        } else {
+            ReplayFileUtils.deleteCaches(this.location)
         }
     }
 
@@ -266,14 +295,32 @@ class ReplayViewer internal constructor(
             return ImmutableMultimap.of()
         }
 
+        val markerNameComparator = Comparator<String?> { left, right ->
+            when {
+                left == right -> 0
+                left == null -> -1
+                right == null -> 1
+                else -> left.compareTo(right)
+            }
+        }
         val multimap = TreeMultimap.create<String?, Marker>(
-            Comparator.nullsFirst<String?>(Comparator.naturalOrder()),
+            markerNameComparator,
             Comparator.comparingInt(Marker::getTime)
         )
         for (marker in markers) {
             multimap.put(marker.name, marker)
         }
         return multimap
+    }
+
+    private fun runOnServerThread(action: () -> Unit) {
+        if (this.server.isSameThread) {
+            action()
+        } else {
+            this.server.execute {
+                action()
+            }
+        }
     }
 
     private suspend fun streamReplay(active: Supplier<Boolean>) {

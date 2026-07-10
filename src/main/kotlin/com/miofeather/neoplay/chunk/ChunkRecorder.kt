@@ -18,6 +18,7 @@ import com.miofeather.neoplay.util.ClientboundAddEntityPacket
 import net.minecraft.core.UUIDUtil
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.server.level.ClientInformation
@@ -66,6 +67,9 @@ class ChunkRecorder internal constructor(
 
     private var totalPausedTime: Long = 0
     private var lastPaused: Long = 0
+
+    override val paused: Boolean
+        get() = this.lastPaused != 0L
 
     /**
      * The level that the chunk recording is currently in.
@@ -163,6 +167,12 @@ class ChunkRecorder internal constructor(
         }
 
         ChunkRecorders.close(this.server, this, future)
+    }
+
+    @Internal
+    override fun takeSnapshot() {
+        RejoinedReplayPlayer.rejoin(this.dummy, this)
+        this.sendChunksAndEntities { pos -> this.writeCachedChunk(pos) }
     }
 
     /**
@@ -359,10 +369,14 @@ class ChunkRecorder internal constructor(
     }
 
     @Internal
-    fun onChunkUnloaded(pos: ChunkPos) {
+    fun onChunkUnloaded(pos: ChunkPos, chunk: LevelChunk? = null) {
         if (!this.chunks.contains(this.level.dimension(), pos)) {
             ServerReplay.logger.error("Tried to unload chunk out of bounds!")
             return
+        }
+
+        if (chunk != null && this.writer.cacheChunksOnUnload) {
+            this.record(ClientboundLevelChunkWithLightPacket(chunk, this.level.lightEngine, null, null))
         }
 
         this.loadedChunks.remove(pos.toLong())
@@ -373,15 +387,17 @@ class ChunkRecorder internal constructor(
     }
 
     private fun spawnPlayer() {
-        this.record(ClientboundAddEntityPacket(this.dummy))
+        val packets = ArrayList<Packet<*>>()
+        packets.add(ClientboundAddEntityPacket(this.dummy))
         val tracked = this.dummy.entityData.nonDefaultValues
         if (tracked != null) {
-            this.record(ClientboundSetEntityDataPacket(this.dummy.id, tracked))
+            packets.add(ClientboundSetEntityDataPacket(this.dummy.id, tracked))
         }
+        this.writePlayer(this.dummy, packets)
     }
 
     private fun pause() {
-        if (!this.paused() && ServerReplay.config.skipWhenChunksUnloaded) {
+        if (!this.paused && ServerReplay.config.skipWhenChunksUnloaded) {
             this.lastPaused = System.currentTimeMillis()
 
             if (ServerReplay.config.notifyPlayersLoadingChunks) {
@@ -396,7 +412,7 @@ class ChunkRecorder internal constructor(
     }
 
     private fun resume() {
-        if (this.paused()) {
+        if (this.paused) {
             this.totalPausedTime += this.getCurrentPause()
             this.lastPaused = 0L
 
@@ -412,14 +428,10 @@ class ChunkRecorder internal constructor(
     }
 
     private fun getCurrentPause(): Long {
-        if (this.paused()) {
+        if (this.paused) {
             return System.currentTimeMillis() - this.lastPaused
         }
         return 0L
-    }
-
-    private fun paused(): Boolean {
-        return this.lastPaused != 0L
     }
 
     companion object {

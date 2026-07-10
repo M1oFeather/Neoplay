@@ -1,0 +1,24 @@
+site_name: Neoplay 使用文档
+site_description: NeoForge 1.21.1 服务端回放录制 Mod
+site_url: https://miofeather.github.io/Neoplay/
+repo_url: https://github.com/MioFeather/Neoplay
+repo_name: MioFeather/Neoplay
+edit_uri: edit/main/docs/
+
+theme:
+  name: readthedocs
+  locale: zh_CN
+
+nav:
+  - 首页: index.md
+  - 安装与依赖: installation.md
+  - 指令手册: commands.md
+  - 配置说明: configuration.md
+  - 回放格式: replay-formats.md
+  - 兼容性: compatibility.md
+  - 构建与发布: build-and-release.md
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true

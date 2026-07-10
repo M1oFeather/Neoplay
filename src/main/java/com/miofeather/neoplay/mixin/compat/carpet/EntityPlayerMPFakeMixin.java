@@ -1,6 +1,5 @@
 package com.miofeather.neoplay.mixin.compat.carpet;
 
-import carpet.patches.EntityPlayerMPFake;
 import com.mojang.authlib.GameProfile;
 import com.miofeather.neoplay.ServerReplay;
 import net.minecraft.server.MinecraftServer;
@@ -9,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(EntityPlayerMPFake.class)
+@Mixin(targets = "carpet.patches.EntityPlayerMPFake", remap = false)
 public class EntityPlayerMPFakeMixin extends ServerPlayer {
 	public EntityPlayerMPFakeMixin(MinecraftServer minecraftServer, ServerLevel serverLevel, GameProfile gameProfile, ClientInformation clientInformation) {
 		super(minecraftServer, serverLevel, gameProfile, clientInformation);

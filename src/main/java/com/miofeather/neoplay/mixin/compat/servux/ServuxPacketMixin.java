@@ -1,20 +1,16 @@
 package com.miofeather.neoplay.mixin.compat.servux;
 
-import fi.dy.masa.servux.network.packet.ServuxEntitiesPacket;
-import fi.dy.masa.servux.network.packet.ServuxLitematicaPacket;
-import fi.dy.masa.servux.network.packet.ServuxStructuresPacket;
-import fi.dy.masa.servux.network.packet.ServuxTweaksPacket;
 import com.miofeather.neoplay.api.network.RecordablePayload;
 import net.minecraft.network.FriendlyByteBuf;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(
-    value = {
-        ServuxEntitiesPacket.class,
-        ServuxLitematicaPacket.class,
-        ServuxStructuresPacket.class,
-        ServuxTweaksPacket.class
+    targets = {
+        "fi.dy.masa.servux.network.packet.ServuxEntitiesPacket",
+        "fi.dy.masa.servux.network.packet.ServuxLitematicaPacket",
+        "fi.dy.masa.servux.network.packet.ServuxStructuresPacket",
+        "fi.dy.masa.servux.network.packet.ServuxTweaksPacket"
     },
     remap = false
 )

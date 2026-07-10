@@ -1,10 +1,15 @@
 package com.miofeather.neoplay
 
 import com.miofeather.neoplay.api.ServerReplayPluginManager
+import com.miofeather.neoplay.chunk.ChunkRecorder
+import com.miofeather.neoplay.chunk.ChunkRecorders
 import com.miofeather.neoplay.commands.PackCommand
 import com.miofeather.neoplay.commands.ReplayCommand
+import com.miofeather.neoplay.compat.cmagic.CMagicCompat
 import com.miofeather.neoplay.config.ReplayConfig
 import com.miofeather.neoplay.http.ReplayHttpServer
+import com.miofeather.neoplay.player.PlayerRecorder
+import com.miofeather.neoplay.player.PlayerRecorders
 import com.miofeather.neoplay.util.processor.RecorderFixerUpper
 import net.minecraft.server.MinecraftServer
 import net.neoforged.bus.api.IEventBus
@@ -14,6 +19,7 @@ import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.RegisterCommandsEvent
 import net.neoforged.neoforge.event.server.ServerStartedEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
+import net.neoforged.neoforge.event.tick.ServerTickEvent
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
@@ -28,7 +34,9 @@ class ServerReplay(modEventBus: IEventBus, modContainer: ModContainer) {
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands)
         NeoForge.EVENT_BUS.addListener(this::onServerStarted)
         NeoForge.EVENT_BUS.addListener(this::onServerStopping)
+        NeoForge.EVENT_BUS.addListener(this::onServerTick)
 
+        CMagicCompat.register()
         RecorderFixerUpper.tryFixingUp()
     }
 
@@ -46,6 +54,11 @@ class ServerReplay(modEventBus: IEventBus, modContainer: ModContainer) {
 
     private fun onServerStopping(event: ServerStoppingEvent) {
         ReplayHttpServer.stop()
+    }
+
+    private fun onServerTick(event: ServerTickEvent.Post) {
+        PlayerRecorders.recorders().forEach(PlayerRecorder::tick)
+        ChunkRecorders.recorders().forEach(ChunkRecorder::tick)
     }
 
     companion object {

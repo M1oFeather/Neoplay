@@ -6,6 +6,7 @@ import com.miofeather.neoplay.compat.polymer.PolymerPacketPatcher
 import com.miofeather.neoplay.recorder.ChunkSender
 import com.miofeather.neoplay.recorder.ReplayRecorder
 import com.miofeather.neoplay.rejoin.RejoinedReplayPlayer
+import com.miofeather.neoplay.util.ClientboundAddEntityPacket
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundBundlePacket
@@ -41,7 +42,8 @@ class PlayerRecorder internal constructor(
     server: MinecraftServer,
     profile: GameProfile,
     recordings: Path,
-): ReplayRecorder(server, profile, recordings), ChunkSender {
+    fileNamePrefix: String = ""
+): ReplayRecorder(server, profile, recordings, fileNamePrefix), ChunkSender {
     private val player: ServerPlayer?
         get() = this.server.playerList.getPlayer(this.recordingPlayerUUID)
 
@@ -97,6 +99,9 @@ class PlayerRecorder internal constructor(
     override fun initialize(): Boolean {
         val player = this.player ?: return false
         RejoinedReplayPlayer.rejoin(player, this)
+        if (this.shouldWriteLocalPlayer()) {
+            this.writePlayer(player, listOf(ClientboundAddEntityPacket(player)))
+        }
         this.sendChunksAndEntities()
         ServerReplayPluginManager.startReplay(this)
         return true
@@ -123,6 +128,12 @@ class PlayerRecorder internal constructor(
      */
     override fun onClosing(future: CompletableFuture<Long>) {
         PlayerRecorders.close(this.server, this, future)
+    }
+
+    @Internal
+    override fun takeSnapshot() {
+        RejoinedReplayPlayer.rejoin(this.getPlayerOrThrow(), this)
+        this.sendChunksAndEntities { pos -> this.writeCachedChunk(pos) }
     }
 
     /**
@@ -198,7 +209,11 @@ class PlayerRecorder internal constructor(
     fun spawnPlayer(player: ServerEntity) {
         val list = ArrayList<Packet<ClientGamePacketListener>>()
         player.sendPairingData(this.getPlayerOrThrow(), packetCollector(list))
-        this.record(ClientboundBundlePacket(list))
+        if (this.shouldWriteLocalPlayer()) {
+            this.writePlayer(this.getPlayerOrThrow(), list)
+        } else {
+            this.record(ClientboundBundlePacket(list))
+        }
     }
 
     @Suppress("UNCHECKED_CAST")

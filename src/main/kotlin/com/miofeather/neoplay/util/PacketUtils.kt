@@ -1,6 +1,8 @@
 package com.miofeather.neoplay.util
 
 import io.netty.buffer.ByteBuf
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.world.entity.Entity
 
@@ -24,4 +26,12 @@ fun ByteBuf.toByteArray(): ByteArray {
     val bytes = ByteArray(this.readableBytes())
     this.readBytes(bytes)
     return bytes
+}
+
+fun Packet<*>.getDebugName(): String {
+    return if (this is ClientboundCustomPayloadPacket) {
+        "CustomPayload(${this.payload.type().id})"
+    } else {
+        this.type().id.toString()
+    }
 }

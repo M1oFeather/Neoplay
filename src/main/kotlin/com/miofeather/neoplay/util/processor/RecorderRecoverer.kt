@@ -14,7 +14,9 @@ import com.miofeather.neoplay.ServerReplay
 import com.miofeather.neoplay.config.ReplayConfig
 import com.miofeather.neoplay.config.serialization.PathSerializer
 import com.miofeather.neoplay.recorder.ReplayRecorder
+import com.miofeather.neoplay.util.FileUtils
 import com.miofeather.neoplay.util.ReplayFileUtils
+import com.miofeather.neoplay.util.flashback.FlashbackIO
 import net.minecraft.server.MinecraftServer
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.io.EOFException
@@ -37,12 +39,12 @@ object RecorderRecoverer {
     }
 
     fun add(recorder: ReplayRecorder) {
-        recordings.add(recorder.location)
+        recordings.addAll(recorder.locations)
         write()
     }
 
     fun remove(recorder: ReplayRecorder) {
-        recordings.remove(recorder.location)
+        recordings.removeAll(recorder.locations)
         write()
     }
 
@@ -61,7 +63,7 @@ object RecorderRecoverer {
             ThreadFactoryBuilder().setNameFormat("replay-recoverer-%d").build()
         )
         val futures = ArrayList<CompletableFuture<Void>>()
-        for (recording in RecorderRecoverer.recordings) {
+        for (recording in RecorderRecoverer.recordings.toList()) {
             ServerReplay.logger.info("Attempting to recover recording: $recording, please do not stop the server")
 
             futures.add(CompletableFuture.runAsync({ recover(recording) }, executor).thenRunAsync({
@@ -82,6 +84,11 @@ object RecorderRecoverer {
     }
 
     private fun recover(recording: Path) {
+        if (recording.isDirectory()) {
+            this.recoverFlashback(recording)
+            return
+        }
+
         val temp = recording.parent.resolve(recording.name + ".tmp")
         if (temp.exists()) {
             val replay = ZipReplayFile(ReplayStudio(), recording.toFile())
@@ -128,6 +135,24 @@ object RecorderRecoverer {
             }
         } else {
             ServerReplay.logger.warn("Could not find unfinished replay files for $recording??")
+        }
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    private fun recoverFlashback(recording: Path) {
+        val metadata = recording.resolve(FlashbackIO.METADATA)
+        if (!metadata.exists()) {
+            ServerReplay.logger.warn("Could not recover unfinished Flashback replay $recording: missing metadata")
+            return
+        }
+
+        val output = FileUtils.findNextAvailable(recording.parent.resolve("${recording.name}.zip"))
+        try {
+            FileUtils.zip(recording, output)
+            recording.deleteRecursively()
+            ServerReplay.logger.info("Successfully recovered Flashback recording $recording to $output")
+        } catch (e: IOException) {
+            ServerReplay.logger.error("Failed to recover unfinished Flashback replay $recording", e)
         }
     }
 

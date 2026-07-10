@@ -23,6 +23,7 @@ object ReplayHttpServer {
     private const val DOWNLOAD_PREFIX = "/replay/download/"
     private const val PLAYER_PREFIX = "player/"
     private const val CHUNK_PREFIX = "chunk/"
+    private const val CMAGIC_PREFIX = "cmagic/"
 
     private val packRegex = Regex("""^/replay/packs/(\d+)/([0-9a-f]{5,40})$""")
 
@@ -130,16 +131,25 @@ object ReplayHttpServer {
         val root = when {
             path.startsWith(PLAYER_PREFIX) -> ServerReplay.config.playerRecordingPath
             path.startsWith(CHUNK_PREFIX) -> ServerReplay.config.chunkRecordingPath
+            path.startsWith(CMAGIC_PREFIX) -> ServerReplay.config.cmagicCompat.recordingPath
             else -> {
                 exchange.sendText(404, "Not Found")
                 return
             }
         }
-        val relative = path.removePrefix(PLAYER_PREFIX).removePrefix(CHUNK_PREFIX)
+        val relative = path
+            .removePrefix(PLAYER_PREFIX)
+            .removePrefix(CHUNK_PREFIX)
+            .removePrefix(CMAGIC_PREFIX)
         val file = root.resolve(relative).normalize()
         val normalizedRoot = root.normalize()
 
-        if (!file.startsWith(normalizedRoot) || file.extension != "mcpr" || !file.isRegularFile() || !file.isReadable()) {
+        if (
+            !file.startsWith(normalizedRoot) ||
+            file.extension !in DOWNLOADABLE_REPLAY_EXTENSIONS ||
+            !file.isRegularFile() ||
+            !file.isReadable()
+        ) {
             exchange.sendText(404, "Not Found")
             return
         }
@@ -192,4 +202,6 @@ object ReplayHttpServer {
             this.responseBody.write(bytes)
         }
     }
+
+    private val DOWNLOADABLE_REPLAY_EXTENSIONS = setOf("mcpr", "zip")
 }

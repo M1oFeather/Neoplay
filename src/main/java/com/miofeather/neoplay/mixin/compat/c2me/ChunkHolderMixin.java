@@ -10,6 +10,7 @@ import net.minecraft.server.level.GenerationChunkHolder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -79,17 +80,24 @@ public abstract class ChunkHolderMixin extends GenerationChunkHolder implements 
 	@Override
 	public void replay$removeRecorder(ChunkRecorder recorder) {
 		if (this.replay$recorders.remove(recorder)) {
-			recorder.onChunkUnloaded(this.pos);
+			recorder.onChunkUnloaded(this.pos, this.replay$getFullChunk());
 			recorder.removeRecordable(this);
 		}
 	}
 
 	@Override
 	public void replay$removeAllRecorders() {
+		LevelChunk chunk = this.replay$getFullChunk();
 		for (ChunkRecorder recorder : this.replay$recorders) {
-			recorder.onChunkUnloaded(this.pos);
+			recorder.onChunkUnloaded(this.pos, chunk);
 			recorder.removeRecordable(this);
 		}
 		this.replay$recorders.clear();
+	}
+
+	@Unique
+	@Nullable
+	private LevelChunk replay$getFullChunk() {
+		return this.getFullChunkFuture().getNow(ChunkHolder.UNLOADED_LEVEL_CHUNK).orElse(null);
 	}
 }

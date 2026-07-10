@@ -9,10 +9,14 @@ import java.text.StringCharacterIterator
 import java.util.*
 import java.util.regex.Pattern
 import java.util.stream.Stream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.io.path.absolutePathString
+import kotlin.io.path.createDirectories
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.notExists
+import kotlin.io.path.outputStream
 import kotlin.math.abs
 
 object FileUtils {
@@ -64,6 +68,13 @@ object FileUtils {
         return String.format("%.1f %ciB", value / KB.toDouble(), ci.current())
     }
 
+    fun sanitizePathSegment(value: String, fallback: String = "unnamed"): String {
+        val sanitized = value
+            .replace(Regex("""[<>:"/\\|?*\u0000-\u001F]"""), "_")
+            .trim(' ', '.')
+        return sanitized.ifBlank { fallback }
+    }
+
     fun findNextAvailable(
         original: Path,
         limit: Int = 100
@@ -89,6 +100,20 @@ object FileUtils {
             Files.list(this)
         } catch (e: IOException) {
             Stream.empty()
+        }
+    }
+
+    fun zip(source: Path, target: Path) {
+        target.parent?.createDirectories()
+        ZipOutputStream(target.outputStream()).use { zip ->
+            Files.walk(source).use { paths ->
+                paths.filter { !Files.isDirectory(it) }.forEach { path ->
+                    val name = source.relativize(path).toString().replace('\\', '/')
+                    zip.putNextEntry(ZipEntry(name))
+                    Files.copy(path, zip)
+                    zip.closeEntry()
+                }
+            }
         }
     }
 }

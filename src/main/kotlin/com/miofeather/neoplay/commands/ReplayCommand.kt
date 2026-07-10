@@ -5,18 +5,22 @@ import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.arguments.BoolArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
+import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import com.miofeather.neoplay.ServerReplay
 import com.miofeather.neoplay.chunk.ChunkArea
 import com.miofeather.neoplay.chunk.ChunkRecorder
 import com.miofeather.neoplay.chunk.ChunkRecorders
+import com.miofeather.neoplay.compat.cmagic.CMagicCompat
+import com.miofeather.neoplay.config.ReplayConfig
 import com.miofeather.neoplay.http.DownloadReplaysHttpInjector
 import com.miofeather.neoplay.http.ReplayHttpServer
 import com.miofeather.neoplay.player.PlayerRecorders
 import com.miofeather.neoplay.recorder.ReplayRecorder
 import com.miofeather.neoplay.util.FileUtils.streamDirectoryEntriesOrEmpty
 import com.miofeather.neoplay.viewer.ReplayViewers
+import com.miofeather.neoplay.writer.ReplayWriterType
 import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
@@ -29,6 +33,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.level.ChunkPos
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.*
@@ -136,6 +141,12 @@ object ReplayCommand {
             ).then(
                 Commands.literal("status").executes(this::status)
             ).then(
+                this.encodingCommand("encoding")
+            ).then(
+                this.encodingCommand("mode")
+            ).then(
+                this.cmagicCommand()
+            ).then(
                 Commands.literal("view").then(
                     Commands.literal("players").then(
                         Commands.argument("name", StringArgumentType.string()).suggests(this.suggestSavedPlayerName()).then(
@@ -152,12 +163,22 @@ object ReplayCommand {
                             }
                         )
                     )
+                ).then(
+                    Commands.literal("cmagic").then(
+                        Commands.argument("session", StringArgumentType.string()).suggests(this.suggestSavedCMagicSession()).then(
+                            Commands.argument("role", StringArgumentType.string()).suggests(this.suggestSavedCMagicRole()).then(
+                                Commands.argument("name", StringArgumentType.string()).suggests(this.suggestSavedCMagicName()).then(
+                                    Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedCMagicViewReplayName()).executes(this::viewCMagicReplay)
+                                )
+                            )
+                        )
+                    )
                 )
             ).then(
                 Commands.literal("download").then(
                     Commands.literal("players").then(
                         Commands.argument("name", StringArgumentType.string()).suggests(this.suggestSavedPlayerName()).then(
-                            Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedPlayerReplayName()).executes {
+                            Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedPlayerDownloadName()).executes {
                                 this.downloadReplay(it, true)
                             }
                         )
@@ -165,9 +186,19 @@ object ReplayCommand {
                 ).then(
                     Commands.literal("chunks").then(
                         Commands.argument("area", StringArgumentType.string()).suggests(this.suggestSavedChunkArea()).then(
-                            Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedChunkReplayName()).executes {
+                            Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedChunkDownloadName()).executes {
                                 this.downloadReplay(it, false)
                             }
+                        )
+                    )
+                ).then(
+                    Commands.literal("cmagic").then(
+                        Commands.argument("session", StringArgumentType.string()).suggests(this.suggestSavedCMagicSession()).then(
+                            Commands.argument("role", StringArgumentType.string()).suggests(this.suggestSavedCMagicRole()).then(
+                                Commands.argument("name", StringArgumentType.string()).suggests(this.suggestSavedCMagicName()).then(
+                                    Commands.argument("replay", StringArgumentType.string()).suggests(this.suggestSavedCMagicDownloadName()).executes(this::downloadCMagicReplay)
+                                )
+                            )
                         )
                     )
                 )
@@ -190,6 +221,28 @@ object ReplayCommand {
                     )
                 )
             )
+        )
+    }
+
+    private fun cmagicCommand(): LiteralArgumentBuilder<CommandSourceStack> {
+        return Commands.literal("cmagic").executes(this::cmagicStatus).then(
+            Commands.literal("status").executes(this::cmagicStatus)
+        ).then(
+            Commands.literal("enable").executes(this::enableCMagicCompat)
+        ).then(
+            Commands.literal("disable").executes(this::disableCMagicCompat)
+        )
+    }
+
+    private fun encodingCommand(name: String): LiteralArgumentBuilder<CommandSourceStack> {
+        return Commands.literal(name).executes(this::showEncoding).then(
+            Commands.literal("replay").executes { this.changeDefaultEncoding(it, ReplayWriterType.ReplayMod) }
+        ).then(
+            Commands.literal("replay_mod").executes { this.changeDefaultEncoding(it, ReplayWriterType.ReplayMod) }
+        ).then(
+            Commands.literal("flashback").executes { this.changeDefaultEncoding(it, ReplayWriterType.Flashback) }
+        ).then(
+            Commands.literal("both").executes { this.changeDefaultEncoding(it, ReplayWriterType.Both) }
         )
     }
 
@@ -401,6 +454,82 @@ object ReplayCommand {
         return 1
     }
 
+    private fun showEncoding(context: CommandContext<CommandSourceStack>): Int {
+        context.source.sendSuccess({
+            Component.literal("当前默认录制模式：${this.encodingName(ServerReplay.config.defaultEncoding)}")
+        }, false)
+        return 1
+    }
+
+    private fun changeDefaultEncoding(
+        context: CommandContext<CommandSourceStack>,
+        type: ReplayWriterType
+    ): Int {
+        ServerReplay.config.defaultEncoding = type
+        ReplayConfig.write(ServerReplay.config)
+        context.source.sendSuccess({
+            Component.literal("默认录制模式已切换为 ${this.encodingName(type)}，该设置已写入配置文件，重启后仍会保留。")
+        }, true)
+        if (!type.serverViewable) {
+            context.source.sendSuccess({
+                Component.literal("Flashback 回放会保存为 .zip；当前 /replay view 仍只支持 Replay Mod .mcpr。")
+            }, false)
+        } else if (type == ReplayWriterType.Both) {
+            context.source.sendSuccess({
+                Component.literal("双格式录制会同时保存 .mcpr 和 .zip；/replay view 会打开 .mcpr，Flashback 文件请用 /replay download 下载。")
+            }, false)
+        }
+        return 1
+    }
+
+    private fun encodingName(type: ReplayWriterType): String {
+        return when (type) {
+            ReplayWriterType.ReplayMod -> "Replay Mod (.mcpr)"
+            ReplayWriterType.Flashback -> "Flashback (.zip)"
+            ReplayWriterType.Both -> "Replay Mod + Flashback (.mcpr + .zip)"
+        }
+    }
+
+    private fun cmagicStatus(context: CommandContext<CommandSourceStack>): Int {
+        val config = ServerReplay.config.cmagicCompat
+        val session = CMagicCompat.activeSession() ?: "无"
+        context.source.sendSuccess({
+            Component.literal("CMagic 兼容：")
+                .append(if (config.enabled) "已启用" else "已禁用")
+                .append("\ncmagic Mod：")
+                .append(if (CMagicCompat.isLoaded()) "已加载" else "未加载")
+                .append("\n事件监听：")
+                .append(if (CMagicCompat.isAvailable()) "已注册" else "未注册")
+                .append("\n当前会话：$session")
+                .append("\n自动录制数量：${CMagicCompat.activeRecordingCount()}")
+                .append("\n录制目录：${config.recordingPath}")
+        }, false)
+        return 1
+    }
+
+    private fun enableCMagicCompat(context: CommandContext<CommandSourceStack>): Int {
+        CMagicCompat.setEnabled(true)
+        context.source.sendSuccess({
+            Component.literal("已启用 CMagic 开演/闭幕自动录制。该设置已写入配置文件，重启后仍会保留。")
+        }, true)
+        if (!CMagicCompat.isLoaded()) {
+            context.source.sendSuccess({
+                Component.literal("当前未检测到 cmagic Mod；安装并重启后兼容监听才会生效。")
+            }, false)
+        }
+        return 1
+    }
+
+    private fun disableCMagicCompat(context: CommandContext<CommandSourceStack>): Int {
+        val stopped = CMagicCompat.stopActiveRecordings()
+        CMagicCompat.setEnabled(false)
+        context.source.sendSuccess({
+            Component.literal("已禁用 CMagic 开演/闭幕自动录制。")
+                .append(if (stopped > 0) "已停止 $stopped 个 CMagic 自动录制。" else "")
+        }, true)
+        return 1
+    }
+
     private fun viewReplay(
         context: CommandContext<CommandSourceStack>,
         isPlayer: Boolean
@@ -432,6 +561,26 @@ object ReplayCommand {
         return 0
     }
 
+    private fun viewCMagicReplay(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val replayName = StringArgumentType.getString(context, "replay")
+        val replayPath = this.getCMagicReplayDirectory(context).resolve("${replayName}.mcpr")
+
+        if (replayPath.exists()) {
+            return try {
+                ReplayViewers.start(replayPath, player)
+                1
+            } catch (e: Exception) {
+                ServerReplay.logger.error("Failed to start CMagic replay viewer for ${player.scoreboardName} at ${replayPath}", e)
+                context.source.sendFailure(Component.literal("无法开始查看 CMagic 回放，请查看服务器日志。"))
+                0
+            }
+        }
+
+        context.source.sendFailure(Component.literal("无法查看 CMagic 回放：文件 $replayName 不存在。"))
+        return 0
+    }
+
     private fun downloadReplay(
         context: CommandContext<CommandSourceStack>,
         isPlayer: Boolean
@@ -447,6 +596,14 @@ object ReplayCommand {
             return 0
         }
 
+        val rootPath = if (isPlayer) {
+            val name = StringArgumentType.getString(context, "name")
+            ServerReplay.config.playerRecordingPath.resolve(name)
+        } else {
+            val area = StringArgumentType.getString(context, "area")
+            ServerReplay.config.chunkRecordingPath.resolve(area)
+        }
+
         val root = if (isPlayer) {
             val name = StringArgumentType.getString(context, "name")
             "player/${URLEncoder.encode(name, StandardCharsets.UTF_8)}"
@@ -456,7 +613,12 @@ object ReplayCommand {
         }
 
         val name = StringArgumentType.getString(context, "replay")
-        val path = "$root/${URLEncoder.encode(name, StandardCharsets.UTF_8)}.mcpr"
+        val replay = this.findSavedReplayFile(rootPath, name)
+        if (replay == null) {
+            context.source.sendFailure(Component.literal("无法下载回放：文件 $name 不存在。"))
+            return 0
+        }
+        val path = "$root/${URLEncoder.encode(replay.name, StandardCharsets.UTF_8)}"
 
         val url = DownloadReplaysHttpInjector.createUrl(context.source.server, path)
         val here = Component.literal("[点击这里]")
@@ -464,6 +626,37 @@ object ReplayCommand {
             .withStyle { it.withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, url)) }
         val message = Component.literal("可以通过").append(here).append("下载回放。")
         context.source.sendSystemMessage(message)
+        return 1
+    }
+
+    private fun downloadCMagicReplay(context: CommandContext<CommandSourceStack>): Int {
+        if (!ServerReplay.config.allowDownloadingReplays) {
+            context.source.sendFailure(Component.literal("回放下载已禁用，请先在配置中启用。"))
+            return 0
+        }
+        if (!ReplayHttpServer.isRunning()) {
+            context.source.sendFailure(Component.literal("回放下载服务未运行，请检查 replay_http_port 配置和服务器日志。"))
+            return 0
+        }
+
+        val name = StringArgumentType.getString(context, "replay")
+        val replay = this.findSavedReplayFile(this.getCMagicReplayDirectory(context), name)
+        if (replay == null) {
+            context.source.sendFailure(Component.literal("无法下载 CMagic 回放：文件 $name 不存在。"))
+            return 0
+        }
+
+        val session = StringArgumentType.getString(context, "session")
+        val role = StringArgumentType.getString(context, "role")
+        val player = StringArgumentType.getString(context, "name")
+        val path = listOf("cmagic", session, role, player, replay.name)
+            .joinToString("/") { URLEncoder.encode(it, StandardCharsets.UTF_8) }
+
+        val url = DownloadReplaysHttpInjector.createUrl(context.source.server, path)
+        val here = Component.literal("[点击这里]")
+            .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
+            .withStyle { it.withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, url)) }
+        context.source.sendSystemMessage(Component.literal("可以通过").append(here).append("下载 CMagic 自动录制回放。"))
         return 1
     }
 
@@ -598,4 +791,92 @@ object ReplayCommand {
             SharedSuggestionProvider.suggest(names, b)
         }
     }
+
+    private fun suggestSavedPlayerDownloadName(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            val name = StringArgumentType.getString(c, "name")
+            val playerPath = ServerReplay.config.playerRecordingPath.resolve(name)
+            SharedSuggestionProvider.suggest(this.suggestDownloadReplayNames(playerPath), b)
+        }
+    }
+
+    private fun suggestSavedChunkDownloadName(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            val areaName = StringArgumentType.getString(c, "area")
+            val chunkPath = ServerReplay.config.chunkRecordingPath.resolve(areaName)
+            SharedSuggestionProvider.suggest(this.suggestDownloadReplayNames(chunkPath), b)
+        }
+    }
+
+    private fun suggestSavedCMagicSession(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { _, b ->
+            val names = ServerReplay.config.cmagicCompat.recordingPath.streamDirectoryEntriesOrEmpty()
+                .filter { it.isDirectory() }
+                .map { "\"${it.name}\"" }
+            SharedSuggestionProvider.suggest(names, b)
+        }
+    }
+
+    private fun suggestSavedCMagicRole(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            val session = StringArgumentType.getString(c, "session")
+            val names = ServerReplay.config.cmagicCompat.recordingPath.resolve(session).streamDirectoryEntriesOrEmpty()
+                .filter { it.isDirectory() }
+                .map { "\"${it.name}\"" }
+            SharedSuggestionProvider.suggest(names, b)
+        }
+    }
+
+    private fun suggestSavedCMagicName(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            val session = StringArgumentType.getString(c, "session")
+            val role = StringArgumentType.getString(c, "role")
+            val names = ServerReplay.config.cmagicCompat.recordingPath.resolve(session).resolve(role).streamDirectoryEntriesOrEmpty()
+                .filter { it.isDirectory() }
+                .map { "\"${it.name}\"" }
+            SharedSuggestionProvider.suggest(names, b)
+        }
+    }
+
+    private fun suggestSavedCMagicViewReplayName(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            val names = this.getCMagicReplayDirectory(c).streamDirectoryEntriesOrEmpty()
+                .filter { !it.isDirectory() && it.extension == "mcpr" }
+                .map { "\"${it.nameWithoutExtension}\"" }
+            SharedSuggestionProvider.suggest(names, b)
+        }
+    }
+
+    private fun suggestSavedCMagicDownloadName(): SuggestionProvider<CommandSourceStack> {
+        return SuggestionProvider<CommandSourceStack> { c, b ->
+            SharedSuggestionProvider.suggest(this.suggestDownloadReplayNames(this.getCMagicReplayDirectory(c)), b)
+        }
+    }
+
+    private fun suggestDownloadReplayNames(path: Path): List<String> {
+        return path.streamDirectoryEntriesOrEmpty()
+            .filter { !it.isDirectory() && it.extension in DOWNLOADABLE_REPLAY_EXTENSIONS }
+            .map { "\"${it.nameWithoutExtension}\"" }
+            .distinct()
+            .toList()
+    }
+
+    private fun findSavedReplayFile(path: Path, replay: String): Path? {
+        for (extension in DOWNLOADABLE_REPLAY_EXTENSIONS) {
+            val candidate = path.resolve("${replay}.${extension}")
+            if (candidate.isRegularFile()) {
+                return candidate
+            }
+        }
+        return null
+    }
+
+    private fun getCMagicReplayDirectory(context: CommandContext<CommandSourceStack>): Path {
+        val session = StringArgumentType.getString(context, "session")
+        val role = StringArgumentType.getString(context, "role")
+        val name = StringArgumentType.getString(context, "name")
+        return CMagicCompat.getRecordingPath(session, role, name)
+    }
+
+    private val DOWNLOADABLE_REPLAY_EXTENSIONS = listOf("mcpr", "zip")
 }

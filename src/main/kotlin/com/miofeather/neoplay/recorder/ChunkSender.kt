@@ -98,10 +98,10 @@ interface ChunkSender {
      * This sends all chunk and entity packets.
      */
     @NonExtendable
-    fun sendChunksAndEntities() {
+    fun sendChunksAndEntities(unloaded: (ChunkPos) -> Boolean = { false }) {
         val seen = IntOpenHashSet()
         this.sendChunkViewDistance()
-        this.sendChunks(seen)
+        this.sendChunks(seen, unloaded)
         this.sendChunkEntities(seen)
     }
 
@@ -122,7 +122,7 @@ interface ChunkSender {
      * @param seen The [IntSet] of entity ids that have already been seen.
      */
     @Internal
-    fun sendChunks(seen: IntSet) {
+    fun sendChunks(seen: IntSet, unloaded: (ChunkPos) -> Boolean = { false }) {
         val source = this.level.chunkSource
         val chunks = source.chunkMap
         var skipped = 0
@@ -130,7 +130,7 @@ interface ChunkSender {
             val chunk = source.getChunkNow(pos.x, pos.z)
             if (chunk != null) {
                 this.sendChunk(chunks, chunk, seen)
-            } else {
+            } else if (!unloaded(pos)) {
                 skipped++
             }
         }

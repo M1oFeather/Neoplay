@@ -1,6 +1,5 @@
 package com.miofeather.neoplay.mixin.compat.carpet;
 
-import carpet.patches.EntityPlayerMPFake;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ChunkMap.class)
 public class ChunkMapMixin {
+    private static final String CARPET_FAKE_PLAYER_CLASS = "carpet.patches.EntityPlayerMPFake";
+
     @ModifyExpressionValue(
         method = "isChunkTracked",
         at = @At(
@@ -17,6 +18,15 @@ public class ChunkMapMixin {
         )
     )
     private boolean isChunkPending(boolean original, ServerPlayer player) {
-        return original && !(player instanceof EntityPlayerMPFake);
+        return original && !isCarpetFakePlayer(player);
+    }
+
+    private static boolean isCarpetFakePlayer(ServerPlayer player) {
+        for (Class<?> type = player.getClass(); type != null; type = type.getSuperclass()) {
+            if (CARPET_FAKE_PLAYER_CLASS.equals(type.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

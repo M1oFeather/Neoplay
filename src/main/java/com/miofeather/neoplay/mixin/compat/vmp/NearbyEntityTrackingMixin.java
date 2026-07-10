@@ -1,6 +1,5 @@
 package com.miofeather.neoplay.mixin.compat.vmp;
 
-import com.ishland.vmp.common.playerwatching.NearbyEntityTracking;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.miofeather.neoplay.chunk.ChunkRecordable;
 import com.miofeather.neoplay.chunk.ChunkRecorders;
@@ -13,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(value = NearbyEntityTracking.class, remap = false)
+@Mixin(targets = "com.ishland.vmp.common.playerwatching.NearbyEntityTracking", remap = false)
 public class NearbyEntityTrackingMixin {
     @Inject(
         method = "tick",

@@ -6,6 +6,7 @@ import com.miofeather.neoplay.util.processor.RecorderRecoverer
 import com.miofeather.neoplay.rejoin.RejoinedReplayPlayer
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.CompletableFuture
 
@@ -41,15 +42,29 @@ object PlayerRecorders {
      */
     @JvmStatic
     fun create(server: MinecraftServer, profile: GameProfile): PlayerRecorder {
+        return this.create(
+            server,
+            profile,
+            ServerReplay.config.getPlayerRecordingLocation(profile),
+            ""
+        )
+    }
+
+    internal fun create(
+        server: MinecraftServer,
+        profile: GameProfile,
+        recordings: Path,
+        fileNamePrefix: String
+    ): PlayerRecorder {
         if (this.players.containsKey(profile.id)) {
             throw IllegalArgumentException("Player already has a recorder")
         }
 
-        ServerReplay.config.playerRecordingName
         val recorder = PlayerRecorder(
             server,
             profile,
-            ServerReplay.config.getPlayerRecordingLocation(profile)
+            recordings,
+            fileNamePrefix
         )
         this.players[profile.id] = recorder
         RecorderRecoverer.add(recorder)

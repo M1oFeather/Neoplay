@@ -1,5 +1,6 @@
 ### Gradle ###
 .gradle/
+.kotlin/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
@@ -49,6 +50,7 @@ usercache.json
 ### Generated sources and local Maven output ###
 src/generated/**/.cache/
 repo/
+site/
 
 ### Local workspace metadata ###
 .codex/

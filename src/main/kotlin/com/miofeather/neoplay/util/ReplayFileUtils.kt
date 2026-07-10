@@ -10,14 +10,14 @@ import kotlin.io.path.name
 
 object ReplayFileUtils {
     fun deleteCaches(location: Path) {
+        val caches = location.parent.resolve(location.name + ".cache")
         try {
-            val caches = location.parent.resolve(location.name + ".cache")
             if (caches.exists()) {
                 @OptIn(ExperimentalPathApi::class)
                 caches.deleteRecursively()
             }
         } catch (e: IOException) {
-            ServerReplay.logger.error("Failed to delete caches", e)
+            ServerReplay.logger.warn("无法删除回放缓存 {}：{}", caches, e.message)
         }
     }
 }

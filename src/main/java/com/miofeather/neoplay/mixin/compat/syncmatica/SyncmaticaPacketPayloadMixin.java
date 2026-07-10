@@ -1,12 +1,11 @@
 package com.miofeather.neoplay.mixin.compat.syncmatica;
 
-import ch.endte.syncmatica.network.SyncmaticaPacket;
 import com.miofeather.neoplay.api.network.RecordablePayload;
 import net.minecraft.network.FriendlyByteBuf;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(value = SyncmaticaPacket.Payload.class, remap = false)
+@Mixin(targets = "ch.endte.syncmatica.network.SyncmaticaPacket$Payload", remap = false)
 @SuppressWarnings("AddedMixinMembersNamePattern")
 public class SyncmaticaPacketPayloadMixin implements RecordablePayload {
     @Override
