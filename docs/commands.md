@@ -100,3 +100,18 @@ recordings/cmagic/<session>/<role>/<name>/
 ```
 
 标记会写入当前录制文件。Replay Mod 和 Flashback 格式都会接收标记数据。
+
+## Recent clips / full archives
+
+Operator level 4:
+
+```
+/replay encoding rolling_replay_mod
+/replay clip players <one-player> <seconds>
+/replay clip chunks <name> <seconds>
+/replay archive <name> <chunkX> <chunkZ> <radius>
+```
+
+The clip window is configured in `rolling_buffer`. Requests exceeding it are
+rejected. Clips preserve recording; archives use ordinary full MCPR recording
+regardless of the current default encoding. Use existing stop/view/download commands.

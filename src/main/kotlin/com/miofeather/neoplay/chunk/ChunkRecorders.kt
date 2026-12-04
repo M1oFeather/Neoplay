@@ -41,7 +41,7 @@ object ChunkRecorders {
      */
     @JvmStatic
     @JvmOverloads
-    fun create(area: ChunkArea, name: String = generateName(area)): ChunkRecorder {
+    fun create(area: ChunkArea, name: String = generateName(area), encoding: com.miofeather.neoplay.writer.ReplayWriterType = ServerReplay.config.defaultEncoding): ChunkRecorder {
         if (this.chunks.containsKey(area)) {
             throw IllegalArgumentException("Recorder for chunk area already exists")
         }
@@ -52,7 +52,7 @@ object ChunkRecorders {
         val recorder = ChunkRecorder(
             area,
             name,
-            ServerReplay.config.chunkRecordingPath.resolve(name)
+            ServerReplay.config.chunkRecordingPath.resolve(name), encoding
         )
         this.chunks[area] = recorder
         this.chunksByName[name] = recorder

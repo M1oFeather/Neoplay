@@ -10,6 +10,9 @@ enum class ReplayWriterType(val serverViewable: Boolean) {
     @SerialName("replay_mod")
     ReplayMod(true),
 
+    @SerialName("rolling_replay_mod")
+    RollingReplayMod(true),
+
     @SerialName("flashback")
     Flashback(false),
 
@@ -19,6 +22,7 @@ enum class ReplayWriterType(val serverViewable: Boolean) {
     fun create(recordings: Path, fileNamePrefix: String = ""): (ReplayRecorder) -> ReplayWriter {
         return when (this) {
             ReplayMod -> ReplayModWriter.dated(recordings, fileNamePrefix)
+            RollingReplayMod -> com.miofeather.neoplay.writer.rolling.RollingReplayWriter.dated(recordings, fileNamePrefix)
             Flashback -> FlashbackWriter.dated(recordings, fileNamePrefix)
             Both -> CompositeReplayWriter.dated(recordings, fileNamePrefix)
         }

@@ -53,6 +53,7 @@ class ServerReplay(modEventBus: IEventBus, modContainer: ModContainer) {
     }
 
     private fun onServerStopping(event: ServerStoppingEvent) {
+        com.miofeather.neoplay.writer.rolling.RollingReplayWriter.awaitExports()
         ReplayHttpServer.stop()
     }
 

@@ -26,6 +26,8 @@ public abstract class ServerCommonPacketListenerImplMixin {
 		at = @At("HEAD")
 	)
 	private void onPacket(Packet<?> packet, PacketSendListener listener, CallbackInfo ci) {
+        // Replay playback packets are not live gameplay and must never feed a recorder.
+        if (this instanceof ReplayViewable viewable && viewable.replay$getViewingReplay() != null) return;
 		PlayerRecorder recorder = PlayerRecorders.getByUUID(this.playerProfile().getId());
 		if (recorder != null) {
 			recorder.record(packet);
