@@ -136,3 +136,8 @@ areas/many player recorders can cause spikes. Start with 60 seconds, a small reg
 and no voice recording; benchmark your actual modpack before enabling every player.
 Server viewing uses raw same-version MCPR packets, avoiding ReplayStudio's
 vanilla-only assumptions about modded configuration registry NBT values.
+
+While viewing a server replay, live player recording is stopped to prevent playback
+from recording itself. Returning to the live world restarts recording when the
+configured automatic player predicate permits it. Recorded keepalive, ping and
+disconnect packets are filtered; only the real connection controls its lifecycle.

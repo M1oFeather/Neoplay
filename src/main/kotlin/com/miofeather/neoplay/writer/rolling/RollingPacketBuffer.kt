@@ -29,6 +29,7 @@ class RollingPacketBuffer(
     }
     private val segments = java.util.ArrayDeque<Segment>()
     private var pending: Segment? = null
+    private var closed = false
     private var lastTime = 0L
     private var size = 0L
     init {
@@ -36,10 +37,12 @@ class RollingPacketBuffer(
         synchronized(pool) { pool.buffers.add(this) }
     }
     fun beginCheckpoint(time: Long) = synchronized(pool) {
+        check(!closed) { "Replay buffer is closed" }
         check(pending == null)
         pending = Segment(maxOf(time, lastTime))
     }
     fun append(time: Long, bytes: ByteArray, transient: Boolean = false) = synchronized(pool) {
+        if (closed) return@synchronized
         lastTime = maxOf(time, lastTime)
         val checkpoint = pending
         val segment = checkpoint ?: segments.peekLast() ?: error("No replay checkpoint")
@@ -59,6 +62,7 @@ class RollingPacketBuffer(
         prune(lastTime)
     }
     fun clip(now: Long, duration: Long): Clip = synchronized(pool) {
+        check(!closed) { "Replay buffer is closed" }
         require(duration in 1..windowMillis)
         check(pending == null) { "Checkpoint in progress; try again next tick" }
         check(segments.isNotEmpty()) { "No complete replay checkpoint yet" }
@@ -77,6 +81,6 @@ class RollingPacketBuffer(
     }
     private fun removeFirst() { size -= segments.removeFirst().size }
     override fun close() = synchronized(pool) {
-        segments.clear(); pending = null; size = 0; pool.buffers.remove(this); Unit
+        closed = true; segments.clear(); pending = null; size = 0; pool.buffers.remove(this); Unit
     }
 }

@@ -64,6 +64,10 @@ class RollingPacketBufferTest {
         assertThrows(IllegalStateException::class.java){ReplayClipFile.write(path,b.clip(10,10),"{}","{}",Long.MAX_VALUE)}
         assertFalse(java.nio.file.Files.exists(path));assertEquals(0,java.nio.file.Files.list(temp).use { it.count() })
     }
+    @Test fun `in flight packet after close is ignored instead of resurrecting a recorder`() {
+        val pool=RollingPacketBuffer.Pool(1000);val b=RollingPacketBuffer(100,1000,pool);checkpoint(b,0,1);b.close();add(b,10,2)
+        assertEquals(0,b.bytes());assertEquals(0,pool.bytes());assertThrows(IllegalStateException::class.java){b.clip(10,10)}
+    }
     @Test fun `clip remains valid after original buffer is evicted or closed`() {
         val pool=RollingPacketBuffer.Pool(1000);val b=RollingPacketBuffer(100,1000,pool);checkpoint(b,0,1);add(b,10,2)
         val clip=b.clip(10,10);b.close();assertEquals(2,clip.frames.first().bytes[0].toInt());assertEquals(0,pool.bytes())

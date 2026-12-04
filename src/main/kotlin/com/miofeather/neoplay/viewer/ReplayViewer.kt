@@ -418,6 +418,8 @@ class ReplayViewer internal constructor(
     }
 
     private fun setForReplayView() {
+        // Viewing removes the player from the live world; do not record playback or snapshot an absent player.
+        com.miofeather.neoplay.player.PlayerRecorders.get(this.player)?.stop(true)
         this.removeFromServer()
         this.connection.startViewingReplay(this)
 
@@ -465,6 +467,10 @@ class ReplayViewer internal constructor(
             player.experienceLevel
         ))
         this.removedFromServer = false
+        val config = ServerReplay.config
+        if (config.enabled && config.shouldRecordPlayer(com.miofeather.neoplay.config.predicates.ReplayPlayerContext.of(player)) && !com.miofeather.neoplay.player.PlayerRecorders.has(player)) {
+            com.miofeather.neoplay.player.PlayerRecorders.create(player).start()
+        }
     }
 
     private fun removeFromServer() {
@@ -541,6 +547,7 @@ class ReplayViewer internal constructor(
     }
 
     private fun shouldSendPacket(packet: Packet<*>): Boolean {
+        if (!ReplayViewerPackets.shouldReplay(packet)) return false
         return when (packet) {
             is ClientboundGameEventPacket -> packet.event != CHANGE_GAME_MODE
             is ClientboundPlayerPositionPacket -> {
