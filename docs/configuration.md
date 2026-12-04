@@ -81,3 +81,58 @@ config/Neoplay/config.json
 ```
 
 切换后会写入配置文件，服务器重启后仍会保留。自动录制只影响 CMagic 开演后新启动的录制；已经存在的手动玩家录制不会被 CMagic 闭幕自动停止。
+
+## Rolling replay buffer (opt-in)
+
+Set `default_encoding` to `rolling_replay_mod` (or run `/replay encoding
+rolling_replay_mod`) **before starting recorders**. Existing normal Replay Mod,
+Flashback and dual-format modes are unchanged. Players need no client recorder.
+
+```json
+"rolling_buffer": {
+  "seconds": 60,
+  "checkpoint_seconds": 20,
+  "max_bytes_per_recorder": 67108864,
+  "max_bytes_total": 201326592,
+  "min_free_disk_bytes": 268435456
+}
+```
+
+- `/replay clip players <one-player> <seconds>` saves that player's recent history.
+- `/replay clip chunks <name> <seconds>` saves a named region's recent history.
+- `/replay archive <name> <chunkX> <chunkZ> <radius>` starts a **normal full-event
+  MCPR recorder**, even when the default mode is rolling. Stop with the existing
+  `/replay stop chunks named <name> true` command.
+
+Saving a clip does not stop or restart recording. Completed `.mcpr` clips can be
+opened with the server viewer, or downloaded for a compatible client viewer.
+A same-version client with the recorded content mods is needed for modded worlds.
+
+Only explicitly saved clips are written to disk in rolling mode. Stopping,
+logging out or crashing discards unsaved buffered history. A cold/shortened buffer
+saves the available duration and records it in `server_replay_meta.json`.
+
+The buffer stores encoded packets with periodic login/configuration/world
+checkpoints, not video and not copies of every world file. Exports select the
+checkpoint preceding the requested start, apply earlier state-building deltas
+at time zero and rebase subsequent timestamps. Earlier sound/chat/title/particle
+packets are omitted. Later checkpoints are not inserted into the exported stream.
+Exported time starts at the requested position; initialization can still take time.
+
+The retained window is a maximum target: memory pressure evicts old **complete**
+segments first, so a clip may be shorter. If one checkpoint/current segment cannot
+fit, that recorder disables its buffer and logs the reason; it does not crash the
+server or silently write an unbounded recording. Accounting includes a conservative
+per-frame allowance but does not claim to bound total JVM overhead.
+
+There is one asynchronous clip export at a time globally, compressed at level 1.
+An in-flight export pins up to one buffer's packet data until it finishes, in
+addition to the live buffer allowance. It checks disk headroom before writing and
+publishes the final file atomically. Shutdown waits for an in-flight export.
+Saved clips and full archives **still need an administrator's retention policy**.
+
+Checkpoints are built on the server thread using already-loaded chunks. Large
+areas/many player recorders can cause spikes. Start with 60 seconds, a small region
+and no voice recording; benchmark your actual modpack before enabling every player.
+Server viewing uses raw same-version MCPR packets, avoiding ReplayStudio's
+vanilla-only assumptions about modded configuration registry NBT values.

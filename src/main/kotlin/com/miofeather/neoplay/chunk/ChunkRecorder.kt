@@ -52,8 +52,9 @@ import kotlin.io.path.nameWithoutExtension
 class ChunkRecorder internal constructor(
     val chunks: ChunkArea,
     val recorderName: String,
-    recordings: Path
-): ReplayRecorder(chunks.level.server, PROFILE, recordings), ChunkSender {
+    recordings: Path,
+    private val encoding: com.miofeather.neoplay.writer.ReplayWriterType = ServerReplay.config.defaultEncoding
+): ReplayRecorder(chunks.level.server, PROFILE, recordings, encoding = encoding), ChunkSender {
     private val dummy by lazy {
         val player = ServerPlayer(this.server, this.chunks.level, PROFILE, ClientInformation.createDefault())
         ChunkGamePacketPacketListener(this, player)
@@ -147,7 +148,7 @@ class ChunkRecorder internal constructor(
      * @return Whether it successfully restarted.
      */
     override fun restart(): Boolean {
-        val recorder = ChunkRecorders.create(this.chunks, this.recorderName)
+        val recorder = ChunkRecorders.create(this.chunks, this.recorderName, this.encoding)
         return recorder.start(true)
     }
 

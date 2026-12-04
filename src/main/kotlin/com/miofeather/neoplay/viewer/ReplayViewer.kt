@@ -326,12 +326,12 @@ class ReplayViewer internal constructor(
     private suspend fun streamReplay(active: Supplier<Boolean>) {
         val version = ProtocolVersion.getProtocol(SharedConstants.getProtocolVersion())
 
-        this.replay.getPacketData(PacketTypeRegistry.get(version, State.CONFIGURATION)).use { stream ->
+        RawReplayInputStream(this.replay.get("recording.tmcpr").get(), PacketTypeRegistry.get(version, State.LOGIN)).use { stream ->
             this.sendPackets(stream, active)
         }
     }
 
-    private suspend fun sendPackets(stream: ReplayInputStream, active: Supplier<Boolean>) {
+    private suspend fun sendPackets(stream: RawReplayInputStream, active: Supplier<Boolean>) {
         var lastTime = -1L
         var data: PacketData? = stream.readPacket()
         while (data != null && active.get()) {

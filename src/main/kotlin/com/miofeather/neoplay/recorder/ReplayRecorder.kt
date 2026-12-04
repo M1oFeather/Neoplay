@@ -51,12 +51,13 @@ abstract class ReplayRecorder(
     val server: MinecraftServer,
     val profile: GameProfile,
     recordings: Path,
-    fileNamePrefix: String = ""
+    fileNamePrefix: String = "",
+    encoding: com.miofeather.neoplay.writer.ReplayWriterType = ServerReplay.config.defaultEncoding
 ) {
     private val packets by lazy { Object2ObjectOpenHashMap<String, DebugPacketData>() }
 
     @Suppress("LeakingThis")
-    protected val writer: ReplayWriter = ServerReplay.config.defaultEncoding.create(recordings, fileNamePrefix).invoke(this)
+    protected val writer: ReplayWriter = encoding.create(recordings, fileNamePrefix).invoke(this)
 
     private var start: Long = 0
 
@@ -288,6 +289,7 @@ abstract class ReplayRecorder(
 
         this.appendToStatus(builder)
 
+        if (this.writer is com.miofeather.neoplay.writer.rolling.RollingReplayWriter) builder.append("rolling", this.writer.status())
         builder.append("原始大小", FileUtils.formatSize(this.getRawRecordingSize()))
         if (ServerReplay.config.includeCompressedReplaySizeInStatus) {
             return this.getCompressedRecordingSize().thenApply {
@@ -488,6 +490,14 @@ abstract class ReplayRecorder(
                 )
             }
         }
+    }
+
+    internal fun isPlayProtocol(): Boolean = this.protocol.id() == ConnectionProtocol.PLAY
+
+    fun saveClip(seconds: Int): CompletableFuture<Path> {
+        val rolling = this.writer as? com.miofeather.neoplay.writer.rolling.RollingReplayWriter
+            ?: return CompletableFuture.failedFuture(IllegalStateException("Recorder is not using rolling_replay_mod"))
+        return rolling.saveClip(seconds)
     }
 
     private fun close(save: Boolean): CompletableFuture<Long> {

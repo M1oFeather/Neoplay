@@ -45,6 +45,10 @@ object ReplayCommand {
             Commands.literal("replay").requires {
                 it.hasPermission(4)
             }.then(
+                ReplayClipCommand.build()
+            ).then(
+                ReplayClipCommand.archive()
+            ).then(
                 Commands.literal("enable").executes(this::onEnable)
             ).then(
                 Commands.literal("disable").executes(this::onDisable)
@@ -239,6 +243,8 @@ object ReplayCommand {
             Commands.literal("replay").executes { this.changeDefaultEncoding(it, ReplayWriterType.ReplayMod) }
         ).then(
             Commands.literal("replay_mod").executes { this.changeDefaultEncoding(it, ReplayWriterType.ReplayMod) }
+        ).then(
+            Commands.literal("rolling_replay_mod").executes { this.changeDefaultEncoding(it, ReplayWriterType.RollingReplayMod) }
         ).then(
             Commands.literal("flashback").executes { this.changeDefaultEncoding(it, ReplayWriterType.Flashback) }
         ).then(
@@ -485,6 +491,7 @@ object ReplayCommand {
     private fun encodingName(type: ReplayWriterType): String {
         return when (type) {
             ReplayWriterType.ReplayMod -> "Replay Mod (.mcpr)"
+            ReplayWriterType.RollingReplayMod -> "Rolling buffer (.mcpr clips; unsaved history discarded)"
             ReplayWriterType.Flashback -> "Flashback (.zip)"
             ReplayWriterType.Both -> "Replay Mod + Flashback (.mcpr + .zip)"
         }

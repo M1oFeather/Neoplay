@@ -40,6 +40,8 @@ data class ReplayConfig(
     @JsonNames("encoding")
     @SerialName("default_encoding")
     var defaultEncoding: ReplayWriterType = ReplayWriterType.ReplayMod,
+    @SerialName("rolling_buffer")
+    var rollingBuffer: RollingBufferConfig = RollingBufferConfig(),
     @SerialName("async_thread_pool_size")
     @EncodeDefault(Mode.NEVER)
     var asyncThreadPoolSize: Int? = 1,
@@ -166,7 +168,7 @@ data class ReplayConfig(
         }
         return try {
             val text = this.config.readText().removePrefix("\uFEFF")
-            json.decodeFromString(text)
+            json.decodeFromString<ReplayConfig>(text).also { it.rollingBuffer.validate() }
         } catch (e: Exception) {
             ServerReplay.logger.error("Failed to read replay config, generating default", e)
             ReplayConfig().also { this.write(it) }
